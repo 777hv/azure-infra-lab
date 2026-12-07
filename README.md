@@ -3,9 +3,9 @@
 Laboratorio de operación en Azure: scripts de PowerShell, infraestructura como código y Kubernetes, aplicados a mi app [Encuestas de satisfacción](https://github.com/777hv/Encuesta-Satisfaccion) desplegada en Azure App Service.
 
 | Parte | Estado |
-|---|---|
+| --- | --- |
 | `scripts/`: PowerShell para revisar, leer logs y operar la app | ✅ Listo, con pruebas Pester |
-| `terraform/`: VNet, NSG, Storage y Key Vault | 🔜 Siguiente |
+| `terraform/`: VNet, NSG, Storage y Key Vault con RBAC | ✅ Listo |
 | `k8s/` y `helm/`: la API en Kubernetes (kind) | 🔜 Pendiente |
 | `.github/workflows/`: pruebas y `terraform plan` en cada PR | 🔜 Pendiente |
 
@@ -19,7 +19,7 @@ Funcionan en Windows PowerShell 5.1 y PowerShell 7. Los que tocan Azure usan [Az
 .\scripts\Test-AppHealth.ps1 -Url https://encuestas-777-ebfwazbjengahbf6.brazilsouth-01.azurewebsites.net
 ```
 
-```
+```text
 Url        : https://encuestas-777-ebfwazbjengahbf6.brazilsouth-01.azurewebsites.net/
 CodigoHttp : 200
 TiempoMs   : 1167
@@ -50,6 +50,34 @@ az webapp log config --resource-group <grupo> --name encuestas-777 --application
 ```
 
 Pide confirmación antes de actuar y muestra el estado antes y después.
+
+## Terraform
+
+Crea todo en un grupo de recursos propio (`rg-infralab`), separado de la app de encuestas: `terraform destroy` no toca nada más.
+
+| Recurso | Configuración |
+| --- | --- |
+| VNet `10.10.0.0/16` + subnet `snet-app` `10.10.1.0/24` | Red privada del laboratorio |
+| NSG `nsg-app` asociado a la subnet | Solo permite HTTPS (443) desde internet |
+| Storage Account + contenedor `logs` | TLS 1.2 mínimo, sin acceso público a blobs |
+| Key Vault | Permisos con RBAC; el usuario que ejecuta Terraform recibe el rol *Key Vault Secrets Officer* |
+
+```powershell
+cd terraform
+Copy-Item terraform.tfvars.example terraform.tfvars   # pon tu subscription_id
+terraform init
+terraform plan -out plan.tfplan     # revisar qué se va a crear
+terraform apply plan.tfplan
+terraform destroy                   # borrar el laboratorio al terminar
+```
+
+Probar el Key Vault guardando y leyendo un secreto:
+
+```powershell
+$kv = terraform output -raw key_vault
+az keyvault secret set --vault-name $kv --name prueba --value "hola"
+az keyvault secret show --vault-name $kv --name prueba --query value -o tsv
+```
 
 ## Pruebas
 
