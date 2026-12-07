@@ -1,0 +1,9 @@
+# Logs descargados de Azure
+logs/
+
+# Terraform: el estado puede contener secretos
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
