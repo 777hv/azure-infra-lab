@@ -1,0 +1,69 @@
+# SQL Server para la API. Usa el Secret "encuestas-secretos" (se crea con kubectl, no se sube a git).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sql-datos
+  namespace: encuestas
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sql
+  namespace: encuestas
+spec:
+  replicas: 1
+  # Recreate: dos pods de SQL no pueden usar el mismo disco a la vez
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: sql }
+  template:
+    metadata:
+      labels: { app: sql }
+    spec:
+      securityContext:
+        fsGroup: 10001 # usuario "mssql" de la imagen: le da permiso de escritura en el volumen
+      containers:
+        - name: sql
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: "2048"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: encuestas-secretos, key: SA_PASSWORD }
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { memory: 3Gi }
+          readinessProbe:
+            tcpSocket: { port: 1433 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: datos
+              mountPath: /var/opt/mssql
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: sql-datos
+---
+# Nombre DNS "sql" dentro del namespace: la API se conecta a Server=sql
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql
+  namespace: encuestas
+spec:
+  selector: { app: sql }
+  ports:
+    - port: 1433
+      targetPort: 1433
