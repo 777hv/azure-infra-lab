@@ -1,5 +1,7 @@
 # azure-infra-lab
 
+[![CI](https://github.com/777hv/azure-infra-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/777hv/azure-infra-lab/actions/workflows/ci.yml)
+
 Laboratorio de operación en Azure: scripts de PowerShell, infraestructura como código y Kubernetes, aplicados a mi app [Encuestas de satisfacción](https://github.com/777hv/Encuesta-Satisfaccion) desplegada en Azure App Service.
 
 | Parte | Estado |
@@ -8,7 +10,7 @@ Laboratorio de operación en Azure: scripts de PowerShell, infraestructura como 
 | `terraform/`: VNet, NSG, Storage y Key Vault con RBAC | ✅ Listo |
 | `k8s/`: la API y SQL Server en Kubernetes (kind) | ✅ Listo |
 | `helm/`: la misma app empaquetada con Helm | ✅ Listo |
-| `.github/workflows/`: pruebas y `terraform plan` en cada PR | 🔜 Pendiente |
+| `.github/workflows/`: Pester, `terraform validate` y `helm lint` en cada PR | ✅ Listo |
 
 ## Scripts de PowerShell
 

@@ -1,0 +1,51 @@
+# Revisa cada PR y cada push a main. No se conecta a Azure: no necesita secretos.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# El workflow solo lee el código: el token de GitHub no puede escribir en el repo
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    # Windows PowerShell 5.1, la misma versión en la que se escribieron los scripts
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Pester 5 (Windows trae la 3.4)
+        run: Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: Pruebas
+        run: |
+          $cfg = New-PesterConfiguration
+          $cfg.Run.Path = '.\tests'
+          $cfg.Run.Exit = $true          # falla el job si falla una prueba
+          $cfg.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $cfg
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      # -backend=false: descarga los providers sin estado ni credenciales de Azure
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint helm/encuestas
+      - run: helm template encuestas helm/encuestas > /dev/null
