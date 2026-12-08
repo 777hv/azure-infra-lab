@@ -1,0 +1,5 @@
+# Todo el laboratorio vive en su propio namespace: kubectl delete namespace encuestas lo borra completo
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: encuestas
