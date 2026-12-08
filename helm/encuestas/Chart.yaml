@@ -1,0 +1,6 @@
+apiVersion: v2
+name: encuestas
+description: API de encuestas de satisfacción con SQL Server (los mismos manifiestos de k8s/, parametrizados)
+type: application
+version: 0.1.0
+appVersion: "lab"

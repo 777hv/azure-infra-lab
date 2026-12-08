@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sql-datos
+  annotations:
+    # helm uninstall no borra el disco: los datos de SQL sobreviven
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.sql.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sql
+spec:
+  replicas: 1
+  # Recreate: dos pods de SQL no pueden usar el mismo disco a la vez
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: sql }
+  template:
+    metadata:
+      labels: { app: sql }
+    spec:
+      securityContext:
+        fsGroup: 10001 # usuario "mssql" de la imagen: le da permiso de escritura en el volumen
+      containers:
+        - name: sql
+          image: {{ .Values.sql.image }}
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: {{ .Values.sql.memoryLimitMb | quote }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.secretName }}, key: SA_PASSWORD }
+          resources:
+            {{- toYaml .Values.sql.resources | nindent 12 }}
+          readinessProbe:
+            tcpSocket: { port: 1433 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: datos
+              mountPath: /var/opt/mssql
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: sql-datos
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql
+spec:
+  selector: { app: sql }
+  ports:
+    - port: 1433
+      targetPort: 1433

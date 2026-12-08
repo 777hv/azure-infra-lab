@@ -1,0 +1,26 @@
+# Valores por defecto. Se cambian sin tocar las plantillas, por ejemplo:
+#   helm upgrade encuestas helm/encuestas -n encuestas-helm --set api.replicas=3
+
+# Secret con SA_PASSWORD y ADMIN_CLAVE. Se crea con kubectl, nunca se guarda en el chart.
+secretName: encuestas-secretos
+
+api:
+  replicas: 2
+  image:
+    repository: encuestas-api
+    tag: lab
+    pullPolicy: IfNotPresent # la imagen está cargada en kind, no en un registro
+  config:
+    FrontendUrl: "http://localhost:5173"
+    Logging__LogLevel__Default: "Information"
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+sql:
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  memoryLimitMb: "2048"
+  storage: 5Gi
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 3Gi }

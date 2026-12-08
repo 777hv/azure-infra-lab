@@ -7,7 +7,7 @@ Laboratorio de operación en Azure: scripts de PowerShell, infraestructura como 
 | `scripts/`: PowerShell para revisar, leer logs y operar la app | ✅ Listo, con pruebas Pester |
 | `terraform/`: VNet, NSG, Storage y Key Vault con RBAC | ✅ Listo |
 | `k8s/`: la API y SQL Server en Kubernetes (kind) | ✅ Listo |
-| `helm/`: la misma app empaquetada con Helm | 🔜 Pendiente |
+| `helm/`: la misma app empaquetada con Helm | ✅ Listo |
 | `.github/workflows/`: pruebas y `terraform plan` en cada PR | 🔜 Pendiente |
 
 ## Scripts de PowerShell
@@ -125,6 +125,31 @@ kubectl describe pod -n encuestas -l app=api      # eventos: por qué no arranca
 kubectl logs -n encuestas -l app=api --tail=50     # logs de la API
 kubectl rollout restart deployment/api -n encuestas
 kind delete cluster --name infralab                # borrar todo
+```
+
+## Helm
+
+El chart [`helm/encuestas`](helm/encuestas) empaqueta los mismos manifiestos de `k8s/`. Réplicas, imágenes, recursos y configuración se cambian en [`values.yaml`](helm/encuestas/values.yaml) o con `--set`, sin editar plantillas.
+
+- El disco de SQL tiene `helm.sh/resource-policy: keep`: `helm uninstall` no borra los datos.
+- La API reinicia sus pods sola si cambia el ConfigMap (anotación `checksum/config`).
+
+```powershell
+# Validar sin instalar
+helm lint helm/encuestas
+helm template encuestas helm/encuestas
+
+# Instalar en su propio namespace (el Secret se crea antes, igual que en k8s/)
+kubectl create namespace encuestas-helm
+kubectl create secret generic encuestas-secretos -n encuestas-helm `
+  --from-literal=SA_PASSWORD='<clave-fuerte>' --from-literal=ADMIN_CLAVE='<clave-admin>'
+helm install encuestas helm/encuestas -n encuestas-helm
+# Migraciones: igual que el paso 4 de Kubernetes, con -n encuestas-helm
+
+# Cambiar réplicas, ver el historial y deshacer
+helm upgrade encuestas helm/encuestas -n encuestas-helm --set api.replicas=3
+helm history encuestas -n encuestas-helm
+helm rollback encuestas 1 -n encuestas-helm
 ```
 
 ## Pruebas
