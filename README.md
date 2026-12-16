@@ -11,6 +11,7 @@ Laboratorio de operación en Azure: scripts de PowerShell, infraestructura como 
 | `k8s/`: la API y SQL Server en Kubernetes (kind) | ✅ Listo |
 | `helm/`: la misma app empaquetada con Helm | ✅ Listo |
 | `.github/workflows/`: Pester, `terraform validate` y `helm lint` en cada PR | ✅ Listo |
+| `monitoring/`: Prometheus y Grafana con Helm, alertas y tablero como código | ✅ Listo |
 
 ## Scripts de PowerShell
 
@@ -153,6 +154,48 @@ helm upgrade encuestas helm/encuestas -n encuestas-helm --set api.replicas=3
 helm history encuestas -n encuestas-helm
 helm rollback encuestas 1 -n encuestas-helm
 ```
+
+## Monitoreo
+
+[kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) instala Prometheus (guarda las métricas), Grafana (las grafica), kube-state-metrics (estado de los objetos de Kubernetes) y el Prometheus Operator, que permite declarar alertas como recursos de Kubernetes (`PrometheusRule`).
+
+- [`monitoring/values.yaml`](monitoring/values.yaml) lo ajusta a kind en un portátil: sin Alertmanager, retención de 2 días, límites de memoria bajos, y sin los componentes del plano de control que kind no expone.
+- El chart `encuestas` trae sus propias alertas y un tablero de Grafana en [`templates/monitoring.yaml`](helm/encuestas/templates/monitoring.yaml), apagados por defecto (`monitoring.enabled`).
+
+| Alerta | Se dispara cuando |
+| --- | --- |
+| `EncuestasApiCaida` | La API lleva 1 minuto sin réplicas disponibles |
+| `EncuestasApiDegradada` | La API lleva 5 minutos con menos réplicas de las configuradas |
+| `EncuestasPodReiniciando` | Un pod se reinició más de 2 veces en 10 minutos |
+
+```powershell
+# 1. Clave de Grafana en un Secret (nunca en el repo)
+kubectl create namespace monitoring
+kubectl create secret generic grafana-admin -n monitoring `
+  --from-literal=admin-user=admin --from-literal=admin-password='<clave-fuerte>'
+
+# 2. Instalar el stack con versión fija
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm install monitoreo prometheus-community/kube-prometheus-stack --version 96.3.0 `
+  -n monitoring -f monitoring/values.yaml
+kubectl get pods -n monitoring -w
+
+# 3. Activar alertas y tablero de la app
+helm upgrade encuestas helm/encuestas -n encuestas-helm --reuse-values --set monitoring.enabled=true
+
+# 4. Abrir Grafana (http://localhost:3000, tablero "Encuestas - API y SQL") y Prometheus (http://localhost:9090/alerts)
+kubectl port-forward -n monitoring svc/monitoreo-grafana 3000:80
+kubectl port-forward -n monitoring svc/monitoreo-kube-prometheus-prometheus 9090:9090
+```
+
+Probar una alerta: apagar la API, esperar a que `EncuestasApiCaida` pase a *firing* y volver a encenderla.
+
+```powershell
+kubectl scale deployment api -n encuestas-helm --replicas=0
+kubectl scale deployment api -n encuestas-helm --replicas=2
+```
+
+Desinstalar: `helm uninstall monitoreo -n monitoring` (los CRD del operator quedan; se borran con `kubectl get crd -o name | Select-String monitoring.coreos.com | ForEach-Object { kubectl delete $_ }`).
 
 ## Pruebas
 

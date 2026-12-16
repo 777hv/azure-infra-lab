@@ -49,3 +49,7 @@ jobs:
       - uses: azure/setup-helm@v4
       - run: helm lint helm/encuestas
       - run: helm template encuestas helm/encuestas > /dev/null
+      # Las alertas y el tablero vienen apagados por defecto: se validan aparte
+      - run: helm lint helm/encuestas --set monitoring.enabled=true
+      - run: helm template encuestas helm/encuestas --set monitoring.enabled=true > /dev/null
+      - run: jq empty helm/encuestas/dashboards/encuestas.json

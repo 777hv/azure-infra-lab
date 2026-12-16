@@ -1,0 +1,69 @@
+# Valores para kube-prometheus-stack 96.3.0, ajustados a un clúster kind en un portátil.
+#   helm install monitoreo prometheus-community/kube-prometheus-stack --version 96.3.0 `
+#     -n monitoring -f monitoring/values.yaml
+
+# Sin Alertmanager: las alertas se ven en Prometheus (/alerts). Ahorra memoria.
+alertmanager:
+  enabled: false
+
+# En kind estos componentes solo escuchan en localhost del nodo: Prometheus no llega
+# a ellos y sus alertas saldrían siempre en rojo. Se apagan para no tener ruido.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Leer PrometheusRule y ServiceMonitor de cualquier release, no solo de este.
+    # Así el chart encuestas puede traer sus propias alertas.
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+
+grafana:
+  # Usuario y clave salen de un Secret creado con kubectl, nunca del repo.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  # En un equipo con poca CPU, Grafana tarda más de los 160 s por defecto en arrancar
+  # y el liveness probe lo reinicia en bucle. Se le da más margen antes de revisar.
+  livenessProbe:
+    httpGet: { path: /healthz, port: grafana }
+    initialDelaySeconds: 300
+    timeoutSeconds: 30
+    failureThreshold: 10
+  # El sidecar carga los ConfigMap con la etiqueta grafana_dashboard=1 de todos los namespaces.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }
