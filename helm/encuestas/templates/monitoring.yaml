@@ -1,0 +1,42 @@
+{{- if .Values.monitoring.enabled }}
+# Alertas de la app. Requiere el Prometheus Operator (kube-prometheus-stack, ver monitoring/).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: encuestas-alertas
+spec:
+  groups:
+    - name: encuestas
+      rules:
+        - alert: EncuestasApiCaida
+          expr: kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="api"} == 0
+          for: {{ .Values.monitoring.apiDownFor }}
+          labels: { severity: critical }
+          annotations:
+            summary: "La API de encuestas no tiene réplicas disponibles en {{ .Release.Namespace }}"
+        - alert: EncuestasApiDegradada
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="api"}
+              < kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}", deployment="api"}
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "La API corre con menos réplicas de las configuradas"
+        - alert: EncuestasPodReiniciando
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[10m]) > 2
+          labels: { severity: warning }
+          annotations:
+            # {{`{{ $labels.pod }}`}} lo resuelve Prometheus, no Helm: por eso va escapado
+            summary: "El pod {{`{{ $labels.pod }}`}} se reinició más de 2 veces en 10 minutos"
+---
+# Tablero de Grafana como código: el sidecar de Grafana carga los ConfigMap con esta etiqueta.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: encuestas-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  encuestas.json: |-
+{{ .Files.Get "dashboards/encuestas.json" | indent 4 }}
+{{- end }}

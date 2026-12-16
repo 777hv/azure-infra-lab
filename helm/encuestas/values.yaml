@@ -17,6 +17,11 @@ api:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 
+# Alertas (PrometheusRule) y tablero de Grafana. Requiere kube-prometheus-stack (ver monitoring/).
+monitoring:
+  enabled: false
+  apiDownFor: 1m # tiempo sin réplicas antes de que la alerta EncuestasApiCaida pase a firing
+
 sql:
   image: mcr.microsoft.com/mssql/server:2022-latest
   memoryLimitMb: "2048"
